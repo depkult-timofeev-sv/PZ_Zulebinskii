@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,width=device-width">
+    <title>Каталог имущества — ЛЗ «Тёплый Стан»</title>
+    <link rel="stylesheet" href="css/leaflet.css">
+    <link rel="stylesheet" href="css/fontawesome-all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.locatecontrol/dist/L.Control.Locate.min.css" />
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; overflow: hidden; }
+
+        .app { display: flex; height: 100%; }
+
+        .sidebar {
+            width: 48%; min-width: 360px; max-width: 620px;
+            display: flex; flex-direction: column;
+            border-right: 1px solid #e0e0e0; background: #fff;
+            transition: transform 0.25s ease;
+        }
+        .map-pane { flex: 1; position: relative; }
+        #map { position: absolute; inset: 0; }
+
+        .sidebar-header { padding: 10px 16px 8px; border-bottom: 1px solid #eee; }
+        .sidebar-header h1 { font-size: 16px; margin: 0 0 6px; color: #2f6b3a; }
+        .filters { display: flex; flex-direction: column; gap: 6px; }
+
+        .filters input {
+            width: 100%;
+            padding: 7px 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .filters select {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.25;
+            white-space: normal;
+            overflow: visible;
+            height: auto;
+            min-height: 32px;
+            text-overflow: clip;
+            appearance: none;
+            -webkit-appearance: none;
+            color: #333;
+            -webkit-text-fill-color: #333;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 10px 7px;
+            padding-right: 26px;
+        }
+
+        .counter { font-size: 12px; color: #888; margin-top: 4px; }
+
+        .search-wrap { position: relative; }
+        .search-wrap input { padding-right: 32px; }
+        .search-clear {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: none;
+            color: #999;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 4px;
+            display: none;
+        }
+        .search-wrap input:not(:placeholder-shown) + .search-clear { display: block; }
+        .search-clear:hover { color: #333; }
+
+        .table-wrap { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+        thead th { position: sticky; top: 0; background: #f6f8f6; text-align: left; padding: 7px 8px; font-weight: 600; color: #333; border-bottom: 1px solid #ddd; cursor: pointer; user-select: none; }
+        tbody td { padding: 7px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #f4f8f4; }
+        tbody tr.active { background: #e6f0e6; }
+
+        thead th:nth-child(1), tbody td:nth-child(1) { width: 28%; }
+        thead th:nth-child(2), tbody td:nth-child(2) { width: 72%; }
+
+        .pagination { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid #eee; align-items: center; justify-content: center; }
+        .pagination button { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+        .pagination button:disabled { opacity: 0.4; cursor: default; }
+        .pagination span { font-size: 13px; color: #666; }
+
+        .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); padding: 0; overflow: hidden; }
+        .leaflet-popup-content { margin: 0; width: 260px !important; }
+        .card-mini { padding: 8px; }
+        .card-photo { width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px; margin-bottom: 6px; display: block; cursor: zoom-in; }
+        .card-photo:hover { opacity: 0.95; }
+        .card-thumbs { display: flex; gap: 6px; margin-bottom: 6px; }
+        .card-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; cursor: pointer; opacity: 0.6; border: 2px solid transparent; }
+        .card-thumb.active { opacity: 1; border-color: #2f6b3a; }
+        .card-no-photo { text-align: center; color: #999; font-size: 13px; padding: 20px 0; }
+        .card-mol { font-size: 12px; color: #333; margin: 4px 0 6px; line-height: 1.35; }
+        .card-mol strong { color: #888; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; display: block; margin-bottom: 2px; }
+        .card-mini-footer { text-align: center; }
+        .card-mini-inv { display: inline-block; background: #eef5ee; color: #2f6b3a; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+
+        .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 9999; display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+        .lightbox.active { display: flex; }
+        .lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+        .lightbox-close { position: absolute; top: 16px; right: 20px; color: #fff; font-size: 28px; cursor: pointer; line-height: 1; }
+
+        .leaflet-attribution-flag { display: none !important; }
+
+        .mobile-toggle {
+            display: none;
+            position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+            z-index: 1200;
+            background: #2f6b3a; color: #fff; border: none; border-radius: 24px;
+            padding: 12px 22px; font-size: 14px; font-weight: 500;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+
+        @media (max-width: 800px) {
+            .app { flex-direction: column; }
+
+            .sidebar {
+                position: fixed; inset: 0; width: 100%; max-width: none; height: 100%;
+                z-index: 1100; transform: translateY(100%);
+                border-right: none;
+            }
+            .sidebar.open { transform: translateY(0); }
+
+            .map-pane { width: 100%; height: 100%; }
+
+            .mobile-toggle { display: block; }
+
+            .leaflet-popup-content { width: 240px !important; }
+            .card-photo { max-height: 220px; }
+        }
+
+        @media (min-width: 801px) {
+            #closeCatalog { display: none !important; }
+        }
+
+        .back-link {
+            display: inline-block;
+            font-size: 12px;
+            color: #2f6b3a;
+            text-decoration: none;
+            font-weight: 500;
+            margin-bottom: 0;
+            transition: color 0.2s ease;
+        }
+        .back-link:hover {
+            color: #1f4d2e;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <a href="https://depkult-timofeev-sv.github.io/maps-hub/" class="back-link">← Все территории</a>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px; margin-bottom:6px;">
+                <h1 style="margin:0;">Имущество ЛЗ «Тёплый Стан»</h1>
+                <button id="closeCatalog" style="background:none; border:none; font-size:26px; cursor:pointer; color:#888; line-height:1;">×</button>
+            </div>
+            <div class="filters">
+                <div class="search-wrap">
+                    <input id="searchInput" type="text" placeholder="Поиск по названию или инв. номеру...">
+                    <button type="button" class="search-clear" id="searchClear" title="Очистить поиск">×</button>
+                </div>
+                <select id="typeFilter"><option value="">Все типы</option></select>
+                <select id="statusFilter"><option value="">Все статусы</option></select>
+                <select id="accountFilter"><option value="">Все счета</option></select>
+                <select id="molFilter"><option value="">Все МОЛ</option></select>
+            </div>
+            <div class="counter" id="counter"></div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th data-sort="inv">Инв. №</th>
+                        <th data-sort="name">Название</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody"></tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button id="prevBtn">←</button>
+            <span id="pageInfo"></span>
+            <button id="nextBtn">→</button>
+        </div>
+    </div>
+    <div class="map-pane">
+        <div id="map"></div>
+        <button class="mobile-toggle" id="mobileToggle">Список имущества</button>
+    </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('active')">
+    <span class="lightbox-close">×</span>
+    <img id="lightboxImg" src="" alt="">
+</div>
+
+<script src="js/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.locatecontrol/dist/L.Control.Locate.min.js"></script>
+<script src="data/_1.js"></script>
+<script src="data/_2.js"></script>
+<script src="data/_3.js"></script>
+<script src="data/_4.js"></script>
+<script src="data/_5.js"></script>
+<script src="data/_6.js"></script>
+<script src="data/_7.js"></script>
+<script src="data/_8.js"></script>
+
+<script>
+var map = L.map('map', {
+    zoomControl: true,
+    preferCanvas: true
+}).fitBounds([[55.625016723369164,37.45779988955024],[55.647497552260475,37.534923611781736]]);
+
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 28,
+    maxNativeZoom: 19,
+    minZoom: 1
+}).addTo(map);
+
+L.control.locate({
+    position: 'topleft',
+    drawCircle: true,
+    follow: true,
+    setView: 'untilPan',
+    keepCurrentZoomLevel: true,
+    locateOptions: { enableHighAccuracy: true },
+    strings: {
+        title: "Найти мое местоположение",
+        popup: "Вы находитесь в пределах {distance} {unit} от этой точки",
+        outsideMapBoundsMsg: "Вы находитесь за пределами карты"
+    },
+    icon: 'fa fa-location-arrow',
+    iconLoading: 'fa fa-spinner fa-spin'
+}).addTo(map);
+
+var allObjects = [];
+var layerById = {};
+
+var typeColors = {
+    'Оборудование и инвентарь': '#6d8f3a',
+    'Мебель и интерьер': '#3a6d8f',
+    'МАФ': '#8f6d3a',
+    'Иное': '#8f3a6d',
+    'Инженерная инфраструктура': '#d2691e',
+    'Зеленые насаждения': '#2f6b3a',
+    'Здания и сооружения': '#5a5a5a',
+    'ДТС': '#c43c39',
+    'Транспорт и спецтехника': '#3a3a8f',
+    'default': '#c43c39'
+};
+
+function addLayerToMap(json, layerName, typeName) {
+    var color = typeColors[typeName] || typeColors['default'];
+    L.geoJson(json, {
+        pointToLayer: function (feature, latlng) {
+            return L.circleMarker(latlng, {
+                radius: 5,
+                color: '#fff',
+                weight: 1,
+                fillColor: color,
+                fillOpacity: 1
+            });
+        },
+        onEachFeature: function (feature, layer) {
+            var p = feature.properties;
+            var id = p['Инвентарный номер'] || (layerName + '_' + feature.id);
+            layerById[id] = layer;
+            allObjects.push({
+                id: id,
+                inv: p['Инвентарный номер'] || '',
+                name: p['Основное средство'] || '',
+                type: p['Тип'] || typeName || '',
+                status: p['Статус'] || 'Функционирует',
+                account: String(p['Счёт'] || '').trim(),
+                mol: String(p['МОЛ'] || '').trim(),
+                photo: p['Фото'] || '',
+                photo2: p['Фото 2'] || '',
+                search: p['Search_Field'] || '',
+                latlng: layer.getLatLng(),
+                layer: layer,
+                layerName: layerName
+            });
+        }
+    }).addTo(map);
+}
+
+addLayerToMap(json__1, 'layer__1', 'ДТС');
+addLayerToMap(json__2, 'layer__2', 'Здания и сооружения');
+addLayerToMap(json__3, 'layer__3', 'Зеленые насаждения');
+addLayerToMap(json__4, 'layer__4', 'Инженерная инфраструктура');
+addLayerToMap(json__5, 'layer__5', 'Иное');
+addLayerToMap(json__6, 'layer__6', 'МАФ');
+addLayerToMap(json__7, 'layer__7', 'Мебель и интерьер');
+addLayerToMap(json__8, 'layer__8', 'Оборудование и инвентарь');
+
+var typeSelect = document.getElementById('typeFilter');
+var statusSelect = document.getElementById('statusFilter');
+var accountFilter = document.getElementById('accountFilter');
+var molFilter = document.getElementById('molFilter');
+var searchInput = document.getElementById('searchInput');
+var searchClear = document.getElementById('searchClear');
+var tbody = document.getElementById('tbody');
+var counter = document.getElementById('counter');
+var pageInfo = document.getElementById('pageInfo');
+var prevBtn = document.getElementById('prevBtn');
+var nextBtn = document.getElementById('nextBtn');
+var sidebar = document.getElementById('sidebar');
+var mobileToggle = document.getElementById('mobileToggle');
+var closeCatalog = document.getElementById('closeCatalog');
+
+var types = Array.from(new Set(allObjects.map(function(o) { return o.type; }).filter(Boolean))).sort();
+var statuses = Array.from(new Set(allObjects.map(function(o) { return o.status; }).filter(Boolean))).sort();
+types.forEach(function(t) { var opt = document.createElement('option'); opt.value = t; opt.textContent = t; typeSelect.appendChild(opt); });
+statuses.forEach(function(s) { var opt = document.createElement('option'); opt.value = s; opt.textContent = s; statusSelect.appendChild(opt); });
+
+var allMols = Array.from(new Set(allObjects.map(function(o) { return o.mol; }).filter(Boolean))).sort();
+var allAccounts = Array.from(new Set(allObjects.map(function(o) { return o.account; }).filter(Boolean))).sort();
+
+function fillSelect(select, values, placeholder) {
+    var current = select.value;
+    select.innerHTML = '<option value="">' + placeholder + '</option>';
+    values.forEach(function(v) {
+        var opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        select.appendChild(opt);
+    });
+    if (current && values.indexOf(current) !== -1) {
+        select.value = current;
+    }
+    if (select.value) {
+        var opt = select.options[select.selectedIndex];
+        if (opt) select.title = opt.textContent;
+    } else {
+        select.title = '';
+    }
+}
+
+function updateCascade() {
+    var acc = accountFilter.value;
+    var mol = molFilter.value;
+
+    var molPool = allObjects.filter(function(o) {
+        return !acc || o.account === acc;
+    });
+    var mols = Array.from(new Set(molPool.map(function(o) { return o.mol; }).filter(Boolean))).sort();
+    fillSelect(molFilter, mols, 'Все МОЛ');
+
+    var accPool = allObjects.filter(function(o) {
+        return !mol || o.mol === mol;
+    });
+    var accounts = Array.from(new Set(accPool.map(function(o) { return o.account; }).filter(Boolean))).sort();
+    fillSelect(accountFilter, accounts, 'Все счета');
+}
+
+var currentPage = 1;
+var pageSize = 50;
+var filtered = allObjects.slice();
+
+function applyFilters() {
+    var q = searchInput.value.toLowerCase().trim();
+    var type = typeSelect.value;
+    var status = statusSelect.value;
+    var mol = molFilter.value;
+    var account = accountFilter.value;
+    filtered = allObjects.filter(function(o) {
+        if (type && o.type !== type) return false;
+        if (status && o.status !== status) return false;
+        if (mol && o.mol !== mol) return false;
+        if (account && o.account !== account) return false;
+        if (q && !o.search.toLowerCase().includes(q) && !o.name.toLowerCase().includes(q) && !o.inv.toLowerCase().includes(q)) return false;
+        return true;
+    });
+    currentPage = 1;
+    renderTable();
+    syncMapWithFilter();
+}
+
+function syncMapWithFilter() {
+    // При Canvas нельзя скрывать точки через _path, поэтому убираем слой с карты
+    // и добавляем обратно только отфильтрованные.
+    allObjects.forEach(function(o) {
+        if (map.hasLayer(o.layer)) {
+            map.removeLayer(o.layer);
+        }
+    });
+    filtered.forEach(function(o) {
+        if (!map.hasLayer(o.layer)) {
+            o.layer.addTo(map);
+        }
+    });
+    if (filtered.length > 0) {
+        var bounds = L.latLngBounds(filtered.map(function(o) { return o.latlng; }));
+        map.fitBounds(bounds.pad(0.1));
+    }
+}
+
+function renderTable() {
+    var total = filtered.length;
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    var start = (currentPage - 1) * pageSize;
+    var pageItems = filtered.slice(start, start + pageSize);
+
+    tbody.innerHTML = '';
+    pageItems.forEach(function(o) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + o.inv + '</td><td>' + o.name + '</td>';
+        tr.addEventListener('click', function() {
+            document.querySelectorAll('tbody tr').forEach(function(r) { r.classList.remove('active'); });
+            tr.classList.add('active');
+
+            sidebar.classList.remove('open');
+            showMobileToggle();
+
+            map.flyTo(o.latlng, 18, { duration: 0.6 });
+            setTimeout(function() {
+                o.layer.openPopup();
+                var popup = o.layer.getPopup();
+                if (popup) {
+                    var bounds = popup.getBounds();
+                    if (bounds) map.panInsideBounds(bounds, { paddingTopLeft: [20, 20], paddingBottomRight: [20, 20] });
+                }
+            }, 650);
+        });
+        tbody.appendChild(tr);
+    });
+
+    counter.textContent = 'Показано ' + pageItems.length + ' из ' + total;
+    pageInfo.textContent = 'Стр. ' + currentPage + ' из ' + totalPages;
+    prevBtn.disabled = currentPage <= 1;
+    nextBtn.disabled = currentPage >= totalPages;
+}
+
+function showMobileToggle() {
+    if (window.innerWidth <= 800) {
+        mobileToggle.style.display = 'block';
+    } else {
+        mobileToggle.style.display = '';
+    }
+}
+
+prevBtn.addEventListener('click', function() { if (currentPage > 1) { currentPage--; renderTable(); } });
+nextBtn.addEventListener('click', function() { var tp = Math.ceil(filtered.length / pageSize); if (currentPage < tp) { currentPage++; renderTable(); } });
+
+searchInput.addEventListener('input', function() {
+    searchClear.style.display = searchInput.value ? 'block' : 'none';
+    applyFilters();
+});
+
+searchClear.addEventListener('click', function() {
+    searchInput.value = '';
+    searchClear.style.display = 'none';
+    applyFilters();
+});
+
+typeSelect.addEventListener('change', applyFilters);
+statusSelect.addEventListener('change', applyFilters);
+
+accountFilter.addEventListener('change', function() {
+    updateCascade();
+    applyFilters();
+});
+molFilter.addEventListener('change', function() {
+    updateCascade();
+    applyFilters();
+});
+
+mobileToggle.addEventListener('click', function() {
+    sidebar.classList.add('open');
+    mobileToggle.style.display = 'none';
+});
+
+closeCatalog.addEventListener('click', function() {
+    sidebar.classList.remove('open');
+    showMobileToggle();
+});
+
+window.addEventListener('resize', function() {
+    if (window.innerWidth > 800) {
+        sidebar.classList.remove('open');
+        mobileToggle.style.display = 'none';
+    } else if (!sidebar.classList.contains('open')) {
+        mobileToggle.style.display = 'block';
+    }
+});
+
+function buildPopup(o) {
+    var photos = [];
+    if (o.photo) photos.push('images/' + String(o.photo).replace(/[\\/:]/g, '_').trim().replace(/'/g, '\'').replace(/"/g, '&quot;'));
+    if (o.photo2) photos.push('images/' + String(o.photo2).replace(/[\\/:]/g, '_').trim().replace(/'/g, '\'').replace(/"/g, '&quot;'));
+
+    if (photos.length === 0) {
+        return '<div class="card-mini"><div class="card-no-photo">Нет фото</div>' +
+               (o.inv ? '<div class="card-mini-footer"><span class="card-mini-inv">Инв. № ' + o.inv + '</span></div>' : '') +
+               '</div>';
+    }
+
+    var main = '<img class="card-photo" id="cardMainPhoto" src="' + photos[0] + '" onclick="openLightbox(this.src)">';
+    var thumbs = '';
+    if (photos.length > 1) {
+        thumbs = '<div class="card-thumbs">';
+        photos.forEach(function(src, i) {
+            thumbs += '<img class="card-thumb' + (i === 0 ? ' active' : '') + '" src="' + src + '" onclick="switchPhoto(this, \'' + src + '\')">';
+        });
+        thumbs += '</div>';
+    }
+
+    return '<div class="card-mini">' + main + thumbs +
+           (o.inv ? '<div class="card-mini-footer"><span class="card-mini-inv">Инв. № ' + o.inv + '</span></div>' : '') +
+           '</div>';
+}
+
+window.switchPhoto = function(el, src) {
+    var main = document.getElementById('cardMainPhoto');
+    if (main) main.src = src;
+    var thumbs = el.parentNode.querySelectorAll('.card-thumb');
+    thumbs.forEach(function(t) { t.classList.remove('active'); });
+    el.classList.add('active');
+};
+
+window.openLightbox = function(src) {
+    var lb = document.getElementById('lightbox');
+    var img = document.getElementById('lightboxImg');
+    img.src = src;
+    lb.classList.add('active');
+};
+
+allObjects.forEach(function(o) {
+    o.layer.bindPopup(buildPopup(o), { maxHeight: 400, minWidth: 240 });
+});
+
+var sortField = null;
+var sortAsc = true;
+
+document.querySelectorAll('thead th').forEach(function(th) {
+    th.addEventListener('click', function() {
+        var field = th.getAttribute('data-sort');
+        if (!field) return;
+        if (sortField === field) {
+            sortAsc = !sortAsc;
+        } else {
+            sortField = field;
+            sortAsc = true;
+        }
+        filtered.sort(function(a, b) {
+            var va = (a[field] || '').toString().toLowerCase();
+            var vb = (b[field] || '').toString().toLowerCase();
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ? 1 : -1;
+            return 0;
+        });
+        currentPage = 1;
+        renderTable();
+    });
+});
+
+updateCascade();
+applyFilters();
+</script>
+</body>
+</html>
