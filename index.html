@@ -101,6 +101,11 @@
             .leaflet-popup-content { width: 240px !important; }
             .card-photo { max-height: 220px; }
         }
+
+        @media (min-width: 801px) {
+            .mobile-toggle { display: none !important; }
+            #closeCatalog { display: none !important; }
+        }
     </style>
 </head>
 <body>
@@ -219,8 +224,8 @@ function addLayerToMap(json, layerName, typeName) {
                 name: p['Основное средство'] || '',
                 type: p['Тип'] || typeName || '',
                 status: p['Статус'] || 'Функционирует',
-                account: p['Счёт'] || '',
-                mol: p['МОЛ'] || '',
+                account: String(p['Счёт'] || '').trim(),
+                mol: String(p['МОЛ'] || '').trim(),
                 photo: p['Фото'] || '',
                 photo2: p['Фото 2'] || '',
                 search: p['Search_Field'] || '',
@@ -238,6 +243,8 @@ addLayerToMap(json__3, 'layer__3', 'ДТС');
 
 var typeSelect = document.getElementById('typeFilter');
 var statusSelect = document.getElementById('statusFilter');
+var accountFilter = document.getElementById('accountFilter');
+var molFilter = document.getElementById('molFilter');
 var searchInput = document.getElementById('searchInput');
 var tbody = document.getElementById('tbody');
 var counter = document.getElementById('counter');
@@ -247,10 +254,12 @@ var nextBtn = document.getElementById('nextBtn');
 var sidebar = document.getElementById('sidebar');
 var mobileToggle = document.getElementById('mobileToggle');
 var closeCatalog = document.getElementById('closeCatalog');
-var molFilter = document.getElementById('molFilter');
-var accountFilter = document.getElementById('accountFilter');
+
+var allMols = Array.from(new Set(allObjects.map(function(o) { return o.mol; }).filter(Boolean))).sort();
+var allAccounts = Array.from(new Set(allObjects.map(function(o) { return o.account; }).filter(Boolean))).sort();
 
 function fillSelect(select, values, placeholder) {
+    var current = select.value;
     select.innerHTML = '<option value="">' + placeholder + '</option>';
     values.forEach(function(v) {
         var opt = document.createElement('option');
@@ -258,6 +267,15 @@ function fillSelect(select, values, placeholder) {
         opt.textContent = v;
         select.appendChild(opt);
     });
+    if (current && values.indexOf(current) !== -1) {
+        select.value = current;
+    }
+    if (select.value) {
+        var opt = select.options[select.selectedIndex];
+        if (opt) select.title = opt.textContent;
+    } else {
+        select.title = '';
+    }
 }
 
 function getTypesFor(pool) {
@@ -275,8 +293,23 @@ function getAccountsFor(pool) {
 
 fillSelect(typeSelect, getTypesFor(allObjects), 'Все типы');
 fillSelect(statusSelect, getStatusesFor(allObjects), 'Все статусы');
-fillSelect(molFilter, getMolsFor(allObjects), 'Все МОЛ');
 fillSelect(accountFilter, getAccountsFor(allObjects), 'Все счета');
+fillSelect(molFilter, getMolsFor(allObjects), 'Все МОЛ');
+
+function updateCascade() {
+    var acc = accountFilter.value;
+    var mol = molFilter.value;
+
+    var molPool = allObjects.filter(function(o) {
+        return !acc || o.account === acc;
+    });
+    fillSelect(molFilter, getMolsFor(molPool), 'Все МОЛ');
+
+    var accPool = allObjects.filter(function(o) {
+        return !mol || o.mol === mol;
+    });
+    fillSelect(accountFilter, getAccountsFor(accPool), 'Все счета');
+}
 
 var currentPage = 1;
 var pageSize = 50;
@@ -289,41 +322,37 @@ function applyFilters() {
     var mol = molFilter.value;
     var account = accountFilter.value;
 
-    var currentAccount = accountFilter.value;
-    fillSelect(accountFilter, getAccountsFor(allObjects), 'Все счета');
-    accountFilter.value = currentAccount;
-    account = accountFilter.value;
-
-    var poolForMols = account ? allObjects.filter(function(o) { return String(o.account) === String(account); }) : allObjects;
-    var currentMol = molFilter.value;
-    fillSelect(molFilter, getMolsFor(poolForMols), 'Все МОЛ');
-
-    if (currentMol && getMolsFor(poolForMols).indexOf(currentMol) === -1) {
-        molFilter.value = '';
-    } else {
-        molFilter.value = currentMol;
-    }
-    mol = molFilter.value;
-
-    var poolForTypes = mol ? allObjects.filter(function(o) { return o.mol === mol; }) : allObjects;
-    var poolForStatuses = mol ? poolForTypes : allObjects;
-
-    var currentType = typeSelect.value;
-    var currentStatus = statusSelect.value;
+    var poolForTypes = allObjects.filter(function(o) {
+        if (mol && o.mol !== mol) return false;
+        if (account && o.account !== account) return false;
+        return true;
+    });
     fillSelect(typeSelect, getTypesFor(poolForTypes), 'Все типы');
+    if (type && getTypesFor(poolForTypes).indexOf(type) === -1) {
+        type = '';
+        typeSelect.value = '';
+    } else {
+        typeSelect.value = type;
+    }
+
+    var poolForStatuses = allObjects.filter(function(o) {
+        if (mol && o.mol !== mol) return false;
+        if (account && o.account !== account) return false;
+        return true;
+    });
     fillSelect(statusSelect, getStatusesFor(poolForStatuses), 'Все статусы');
-
-    if (currentType && getTypesFor(poolForTypes).indexOf(currentType) === -1) typeSelect.value = ''; else typeSelect.value = currentType;
-    if (currentStatus && getStatusesFor(poolForStatuses).indexOf(currentStatus) === -1) statusSelect.value = ''; else statusSelect.value = currentStatus;
-
-    type = typeSelect.value;
-    status = statusSelect.value;
+    if (status && getStatusesFor(poolForStatuses).indexOf(status) === -1) {
+        status = '';
+        statusSelect.value = '';
+    } else {
+        statusSelect.value = status;
+    }
 
     filtered = allObjects.filter(function(o) {
         if (type && o.type !== type) return false;
         if (status && o.status !== status) return false;
         if (mol && o.mol !== mol) return false;
-        if (account && String(o.account) !== String(account)) return false;
+        if (account && o.account !== account) return false;
         if (q && !o.search.toLowerCase().includes(q) && !o.name.toLowerCase().includes(q) && !o.inv.toLowerCase().includes(q)) return false;
         return true;
     });
@@ -364,7 +393,6 @@ function renderTable() {
             tr.classList.add('active');
 
             sidebar.classList.remove('open');
-            mobileToggle.style.display = 'block';
 
             map.flyTo(o.latlng, 18, { duration: 0.6 });
             setTimeout(function() {
@@ -387,11 +415,19 @@ function renderTable() {
 
 prevBtn.addEventListener('click', function() { if (currentPage > 1) { currentPage--; renderTable(); } });
 nextBtn.addEventListener('click', function() { var tp = Math.ceil(filtered.length / pageSize); if (currentPage < tp) { currentPage++; renderTable(); } });
+
 searchInput.addEventListener('input', applyFilters);
 typeSelect.addEventListener('change', applyFilters);
 statusSelect.addEventListener('change', applyFilters);
-molFilter.addEventListener('change', applyFilters);
-accountFilter.addEventListener('change', applyFilters);
+
+accountFilter.addEventListener('change', function() {
+    updateCascade();
+    applyFilters();
+});
+molFilter.addEventListener('change', function() {
+    updateCascade();
+    applyFilters();
+});
 
 mobileToggle.addEventListener('click', function() {
     sidebar.classList.add('open');
@@ -400,7 +436,6 @@ mobileToggle.addEventListener('click', function() {
 
 closeCatalog.addEventListener('click', function() {
     sidebar.classList.remove('open');
-    mobileToggle.style.display = 'block';
 });
 
 function buildPopup(o) {
@@ -473,6 +508,7 @@ document.querySelectorAll('thead th').forEach(function(th) {
     });
 });
 
+updateCascade();
 applyFilters();
 </script>
 </body>
