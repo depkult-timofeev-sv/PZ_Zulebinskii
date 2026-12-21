@@ -161,7 +161,7 @@
 <script src="data/_3.js"></script>
 
 <script>
-var map = L.map('map', { zoomControl: true }).fitBounds([[55.67691254012853,37.80111503473502],[55.706173222778034,37.90163992611391]]);
+var map = L.map('map', { zoomControl: true });
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 28,
     maxNativeZoom: 19,
@@ -254,9 +254,6 @@ var nextBtn = document.getElementById('nextBtn');
 var sidebar = document.getElementById('sidebar');
 var mobileToggle = document.getElementById('mobileToggle');
 var closeCatalog = document.getElementById('closeCatalog');
-
-var allMols = Array.from(new Set(allObjects.map(function(o) { return o.mol; }).filter(Boolean))).sort();
-var allAccounts = Array.from(new Set(allObjects.map(function(o) { return o.account; }).filter(Boolean))).sort();
 
 function fillSelect(select, values, placeholder) {
     var current = select.value;
@@ -508,8 +505,12 @@ document.querySelectorAll('thead th').forEach(function(th) {
     });
 });
 
-updateCascade();
-applyFilters();
+setTimeout(function() {
+    map.invalidateSize();
+    map.fitBounds([[55.67691254012853,37.80111503473502],[55.706173222778034,37.90163992611391]]);
+    updateCascade();
+    applyFilters();
+}, 100);
 </script>
 </body>
 </html>
