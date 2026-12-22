@@ -464,6 +464,11 @@ prevBtn.addEventListener('click', function() { if (currentPage > 1) { currentPag
 nextBtn.addEventListener('click', function() { var tp = Math.ceil(filtered.length / pageSize); if (currentPage < tp) { currentPage++; renderTable(); } });
 
 searchInput.addEventListener('input', applyFilters);
+    searchClear.addEventListener('click', function() {
+    searchInput.value = '';
+    searchClear.style.display = 'none';
+    applyFilters();
+});
 typeSelect.addEventListener('change', applyFilters);
 statusSelect.addEventListener('change', applyFilters);
 
