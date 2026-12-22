@@ -414,24 +414,28 @@ function renderTable() {
 }
 
 function highlightRowById(id) {
-    if (currentPage !== 1) {
-        // Ищем индекс объекта в filtered и переключаем страницу
-        var idx = filtered.findIndex(function(o) { return o.id === id; });
-        if (idx !== -1) {
-            currentPage = Math.floor(idx / pageSize) + 1;
-            renderTable();
-        }
+    var idx = filtered.findIndex(function(o) { return o.id === id; });
+    if (idx === -1) return;
+
+    var targetPage = Math.floor(idx / pageSize) + 1;
+    if (currentPage !== targetPage) {
+        currentPage = targetPage;
+        renderTable();
     }
-    var rows = tbody.querySelectorAll('tr');
-    rows.forEach(function(tr) {
-        tr.classList.remove('active');
-        if (tr.dataset.id === id) {
-            tr.classList.add('active');
-            if (tableWrap) {
-                tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    // Ждём отрисовки таблицы и подсвечиваем строку
+    setTimeout(function() {
+        var rows = tbody.querySelectorAll('tr');
+        rows.forEach(function(tr) {
+            tr.classList.remove('active');
+            if (tr.dataset.id === id) {
+                tr.classList.add('active');
+                if (tableWrap) {
+                    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
             }
-        }
-    });
+        });
+    }, 50);
 }
 
 prevBtn.addEventListener('click', function() { if (currentPage > 1) { currentPage--; renderTable(); } });
